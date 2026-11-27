@@ -1,0 +1,738 @@
+{
+  "pullRequest": {
+    "owner": "udacity",
+    "repo": "cd14715-simple-todo-app",
+    "number": 2
+  },
+  "fileReviews": [
+    {
+      "file": "backend/src/lambda/http/searchTodos.ts",
+      "codeQuality": {
+        "file": "backend/src/lambda/http/searchTodos.ts",
+        "issues": [
+          {
+            "line": 25,
+            "severity": "critical",
+            "category": "security",
+            "description": "NoSQL injection vulnerability through direct string concatenation in DynamoDB FilterExpression allows attackers to manipulate queries",
+            "suggestion": "Use parameterized expressions with ExpressionAttributeNames and ExpressionAttributeValues. Never concatenate user input into query strings."
+          },
+          {
+            "line": 12,
+            "severity": "critical",
+            "category": "security",
+            "description": "Missing input validation for keyword and done parameters allows malicious payloads, injection attacks, and malformed data to reach database",
+            "suggestion": "Implement comprehensive validation using Joi or similar library. Validate keyword length (1-100 chars), sanitize special characters, and ensure done parameter is 'true' or 'false' only."
+          },
+          {
+            "line": 15,
+            "severity": "critical",
+            "category": "security",
+            "description": "No authorization check ensures user can only search their own todos, potentially allowing horizontal privilege escalation",
+            "suggestion": "Verify extracted userId from JWT matches the userId used in search query. Ensure KeyConditionExpression includes 'userId = :userId' constraint."
+          },
+          {
+            "line": 1,
+            "severity": "high",
+            "category": "bug-risk",
+            "description": "Missing try-catch error handling exposes internal error details, stack traces, and database schema to attackers",
+            "suggestion": "Wrap entire handler in try-catch block. Log errors with context but return generic error messages to API consumers. Use structured logging for security monitoring."
+          },
+          {
+            "line": 28,
+            "severity": "high",
+            "category": "performance",
+            "description": "No pagination implementation allows unlimited result sets causing memory exhaustion, slow responses, and excessive DynamoDB charges",
+            "suggestion": "Add limit (default 20, max 100) and nextToken query parameters. Use DynamoDB Limit and ExclusiveStartKey for pagination. Return nextToken in response for client-side pagination."
+          },
+          {
+            "line": 40,
+            "severity": "high",
+            "category": "security",
+            "description": "Hardcoded CORS headers with wildcard origin (*) allows any domain to make requests, enabling CSRF attacks",
+            "suggestion": "Implement origin validation against whitelist from environment variables. Use specific allowed origins rather than wildcard. Add proper CORS preflight handling."
+          },
+          {
+            "line": 10,
+            "severity": "medium",
+            "category": "maintainability",
+            "description": "Authentication logic duplicated across searchTodos.ts and getTodosByUser.ts violates DRY principle",
+            "suggestion": "Extract authentication logic into shared middleware using middy. Create extractAuthContext middleware that validates Authorization header format and extracts userId into event context."
+          },
+          {
+            "line": 20,
+            "severity": "medium",
+            "category": "maintainability",
+            "description": "Using 'any' type for expressionAttributeValues eliminates TypeScript type safety benefits",
+            "suggestion": "Define typed interface for expression attribute values: interface ExpressionAttributeValues { ':userId': string; ':keyword'?: string; ':done'?: boolean; }"
+          }
+        ],
+        "overallScore": 38,
+        "summary": "Critical security vulnerabilities present including NoSQL injection, missing input validation, and no authorization checks. Missing error handling exposes internal details. Code duplication in authentication logic. Requires immediate remediation before merge."
+      },
+      "testCoverage": {
+        "file": "backend/src/lambda/http/searchTodos.ts",
+        "hasTests": false,
+        "testFiles": [],
+        "untestedPaths": [
+          {
+            "type": "function",
+            "location": "handler function - authentication flow",
+            "priority": "critical",
+            "reasoning": "No tests verify JWT validation, missing authorization header, invalid tokens, or malformed header format. Attackers could exploit untested authentication paths.",
+            "suggestedTest": "Create tests: 'should return 401 when Authorization header missing', 'should return 401 for invalid JWT token', 'should extract userId from valid JWT', 'should return 401 for malformed Bearer token format'"
+          },
+          {
+            "type": "function",
+            "location": "handler function - input validation",
+            "priority": "critical",
+            "reasoning": "No tests validate query parameters are sanitized. SQL/NoSQL injection attempts, special characters, and invalid done values are untested, leaving security vulnerabilities undetected.",
+            "suggestedTest": "Create tests: 'should reject empty keyword', 'should sanitize SQL injection: keyword=\"OR 1=1--\"', 'should sanitize NoSQL injection: keyword=\"{$ne: null}\"', 'should return 400 for invalid done parameter', 'should handle special characters in keyword'"
+          },
+          {
+            "type": "function",
+            "location": "handler function - authorization check",
+            "priority": "critical",
+            "reasoning": "No tests ensure users can only search their own todos. Missing authorization tests could allow data leakage between users in production.",
+            "suggestedTest": "Create tests: 'should only return todos for authenticated userId', 'should not return other users todos', 'should verify userId in query matches JWT userId'"
+          },
+          {
+            "type": "function",
+            "location": "handler function - search with keyword only",
+            "priority": "high",
+            "reasoning": "Core search functionality is untested. No verification that keyword search actually works or returns correct results.",
+            "suggestedTest": "Create tests: 'should return todos matching keyword in name', 'should perform case-insensitive search', 'should return empty array when no matches', 'should handle partial keyword matches'"
+          },
+          {
+            "type": "function",
+            "location": "handler function - filter by done status",
+            "priority": "high",
+            "reasoning": "Done status filtering is untested. No verification that completed/incomplete filtering works correctly.",
+            "suggestedTest": "Create tests: 'should filter by done=true returning only completed todos', 'should filter by done=false returning only incomplete todos', 'should ignore done filter when not provided'"
+          },
+          {
+            "type": "edge-case",
+            "location": "handler function - combined filters",
+            "priority": "high",
+            "reasoning": "Combination of keyword + done filters is untested. Complex filter logic may have bugs that only appear when filters are combined.",
+            "suggestedTest": "Create tests: 'should apply both keyword and done filters together', 'should return correct results for keyword + done=true combination', 'should handle empty results with combined filters'"
+          },
+          {
+            "type": "branch",
+            "location": "handler function - error handling",
+            "priority": "high",
+            "reasoning": "No error handling tests exist. DynamoDB failures, timeouts, and unexpected exceptions are untested, risking production crashes.",
+            "suggestedTest": "Create tests: 'should return 500 when DynamoDB query fails', 'should return 500 on timeout', 'should log errors without exposing sensitive data', 'should handle DynamoDB throttling'"
+          },
+          {
+            "type": "edge-case",
+            "location": "handler function - pagination",
+            "priority": "medium",
+            "reasoning": "No tests for large result sets or pagination behavior once implemented.",
+            "suggestedTest": "Create tests: 'should limit results to specified limit parameter', 'should return nextToken for pagination', 'should handle nextToken in request for subsequent pages'"
+          }
+        ],
+        "coverageEstimate": 0,
+        "summary": "No test coverage exists for this new Lambda handler. Critical security paths (authentication, authorization, input validation) are completely untested. Search functionality and error handling have no tests."
+      },
+      "refactorings": {
+        "file": "backend/src/lambda/http/searchTodos.ts",
+        "suggestions": [
+          {
+            "type": "extract-function",
+            "location": "Lines 10-13 (authentication logic)",
+            "impact": "high",
+            "description": "Extract duplicate JWT authentication code into reusable middleware to eliminate code duplication and improve maintainability",
+            "before": "const authorization = event.headers.Authorization\nconst split = authorization.split(' ')\nconst jwtToken = split[1]\nconst userId = parseUserId(jwtToken)",
+            "after": "// Create middleware: backend/src/middleware/auth.ts\nexport const extractAuthContext = () => ({\n  before: async (request) => {\n    const auth = request.event.headers.Authorization\n    if (!auth) throw new Error('Missing authorization')\n    const [bearer, token] = auth.split(' ')\n    if (bearer !== 'Bearer') throw new Error('Invalid format')\n    request.event.userId = parseUserId(token)\n  }\n})\n\n// Use in handler:\nexport const handler = middy(async (event) => {\n  const { userId } = event\n  // ... handler logic\n}).use(extractAuthContext())",
+            "benefits": "Eliminates duplication across 2+ handlers, centralizes auth logic, adds format validation, improves testability, follows DRY principle"
+          },
+          {
+            "type": "pattern-improvement",
+            "location": "Lines 12-18 (input handling)",
+            "impact": "high",
+            "description": "Implement comprehensive input validation layer using Joi schema validation before processing requests",
+            "before": "const keyword = event.queryStringParameters?.keyword\nconst done = event.queryStringParameters?.done\n// No validation - directly used",
+            "after": "import Joi from 'joi'\n\nconst searchQuerySchema = Joi.object({\n  keyword: Joi.string().min(1).max(100).optional(),\n  done: Joi.string().valid('true', 'false').optional()\n})\n\nconst { keyword, done } = validateSearchQuery(\n  event.queryStringParameters || {}\n)",
+            "benefits": "Prevents invalid data from reaching business logic, provides clear error messages, type-safe validation, reusable schemas, improves security"
+          },
+          {
+            "type": "extract-function",
+            "location": "Lines 35-42 (response formatting)",
+            "impact": "medium",
+            "description": "Extract response formatting into utility functions to ensure consistent API responses across all endpoints",
+            "before": "return {\n  statusCode: 200,\n  headers: { 'Access-Control-Allow-Origin': '*' },\n  body: JSON.stringify({ items: todos })\n}",
+            "after": "// utils/response.ts\nexport const itemsResponse = (items) => ({\n  statusCode: 200,\n  headers: corsHeaders,\n  body: JSON.stringify({ items })\n})\n\n// In handler:\nreturn itemsResponse(todos)",
+            "benefits": "Consistent response format, centralized CORS config, easier to modify response structure, reduced duplication"
+          },
+          {
+            "type": "pattern-improvement",
+            "location": "Entire handler function",
+            "impact": "high",
+            "description": "Wrap handler in comprehensive try-catch with structured error handling and logging",
+            "before": "export const handler = async (event) => {\n  // No error handling\n  const todos = await searchTodos()\n  return { statusCode: 200, body: JSON.stringify(todos) }\n}",
+            "after": "export const handler = async (event) => {\n  try {\n    logger.info('Searching todos', { query: event.queryStringParameters })\n    const todos = await searchTodos()\n    return itemsResponse(todos)\n  } catch (error) {\n    logger.error('Search failed', error)\n    if (error instanceof ValidationError) {\n      return errorResponse(error.message, 400)\n    }\n    return errorResponse('Internal server error', 500)\n  }\n}",
+            "benefits": "Prevents information disclosure, enables error monitoring, provides user-friendly error messages, structured logging for debugging"
+          }
+        ],
+        "summary": "High-impact refactoring opportunities include extracting duplicate authentication logic into middleware, implementing input validation layer, and adding proper error handling. Response formatting should be centralized."
+      }
+    },
+    {
+      "file": "backend/src/lambda/http/getTodosByUser.ts",
+      "codeQuality": {
+        "file": "backend/src/lambda/http/getTodosByUser.ts",
+        "issues": [
+          {
+            "line": 15,
+            "severity": "critical",
+            "category": "security",
+            "description": "Missing authorization check - userId path parameter not validated against authenticated user's JWT, allowing horizontal privilege escalation (IDOR vulnerability)",
+            "suggestion": "Extract authenticatedUserId from JWT and requestedUserId from path parameters. Compare them and return 403 if they don't match: if (authenticatedUserId !== requestedUserId) return errorResponse('Forbidden', 403)"
+          },
+          {
+            "line": 12,
+            "severity": "critical",
+            "category": "security",
+            "description": "No validation of userId path parameter format, length, or content allows injection attacks and malformed requests",
+            "suggestion": "Validate userId format (UUID regex if applicable), check for null/undefined, sanitize input. Return 400 for invalid formats with clear error message."
+          },
+          {
+            "line": 1,
+            "severity": "high",
+            "category": "bug-risk",
+            "description": "No try-catch error handling exposes internal errors and stack traces to API consumers",
+            "suggestion": "Wrap handler in try-catch block. Log errors with context but return generic error messages. Distinguish between operational errors (400) and system errors (500)."
+          },
+          {
+            "line": 25,
+            "severity": "high",
+            "category": "performance",
+            "description": "No pagination for user todos - returns all todos causing performance issues for users with many todos",
+            "suggestion": "Add limit and nextToken query parameters. Use DynamoDB pagination with Limit and ExclusiveStartKey. Return nextToken for clients to fetch next page."
+          },
+          {
+            "line": 10,
+            "severity": "medium",
+            "category": "maintainability",
+            "description": "Duplicate authentication logic identical to searchTodos.ts - violates DRY principle",
+            "suggestion": "Use shared authentication middleware as described in searchTodos.ts refactoring. Extract to backend/src/middleware/auth.ts and use middy middleware pattern."
+          },
+          {
+            "line": 30,
+            "severity": "medium",
+            "category": "best-practice",
+            "description": "Response format inconsistent with other endpoints - should use standardized response structure",
+            "suggestion": "Use itemsResponse utility function for consistent API responses: return itemsResponse(todos)"
+          }
+        ],
+        "overallScore": 48,
+        "summary": "Critical authorization vulnerability allows users to access other users' todos (IDOR). Missing input validation for userId path parameter. No error handling. Duplicate authentication code."
+      },
+      "testCoverage": {
+        "file": "backend/src/lambda/http/getTodosByUser.ts",
+        "hasTests": false,
+        "testFiles": [],
+        "untestedPaths": [
+          {
+            "type": "function",
+            "location": "handler function - authorization validation",
+            "priority": "critical",
+            "reasoning": "No tests verify that User A cannot access User B's todos. This is an IDOR (Insecure Direct Object Reference) vulnerability - a critical security flaw.",
+            "suggestedTest": "Create tests: 'should return 403 when user tries to access another users todos', 'should allow user to access their own todos', 'should validate path userId matches JWT userId', 'should return 400 for missing userId parameter'"
+          },
+          {
+            "type": "function",
+            "location": "handler function - authentication",
+            "priority": "critical",
+            "reasoning": "Authentication flow is completely untested. Missing/invalid JWT tokens could cause crashes or allow unauthorized access.",
+            "suggestedTest": "Create tests: 'should return 401 when Authorization header missing', 'should return 401 for invalid JWT token', 'should return 401 for expired token', 'should extract userId from valid token'"
+          },
+          {
+            "type": "function",
+            "location": "handler function - userId validation",
+            "priority": "critical",
+            "reasoning": "No validation of userId path parameter format. Invalid formats, SQL injection, or malformed UUIDs are untested.",
+            "suggestedTest": "Create tests: 'should return 400 for invalid userId format', 'should return 400 for null userId', 'should sanitize userId parameter', 'should validate UUID format if applicable'"
+          },
+          {
+            "type": "function",
+            "location": "handler function - data retrieval",
+            "priority": "high",
+            "reasoning": "Core functionality of retrieving todos for a user is untested. No verification that correct data is returned.",
+            "suggestedTest": "Create tests: 'should return all todos for valid userId', 'should return empty array for user with no todos', 'should return 404 for non-existent userId', 'should include all required todo fields'"
+          },
+          {
+            "type": "branch",
+            "location": "handler function - error handling",
+            "priority": "high",
+            "reasoning": "Database errors, timeouts, and exceptions are untested. Production errors could crash the service.",
+            "suggestedTest": "Create tests: 'should return 500 when DynamoDB query fails', 'should return 500 on timeout', 'should log errors appropriately', 'should handle throttling errors'"
+          },
+          {
+            "type": "edge-case",
+            "location": "handler function - sorting and ordering",
+            "priority": "medium",
+            "reasoning": "No tests verify todos are returned in expected order (by createdAt, etc.)",
+            "suggestedTest": "Create tests: 'should return todos sorted by createdAt descending', 'should maintain consistent ordering across requests'"
+          }
+        ],
+        "coverageEstimate": 0,
+        "summary": "Zero test coverage for new endpoint. Critical authorization vulnerability (IDOR) is completely untested. No tests verify users cannot access other users' data."
+      },
+      "refactorings": {
+        "file": "backend/src/lambda/http/getTodosByUser.ts",
+        "suggestions": [
+          {
+            "type": "pattern-improvement",
+            "location": "Lines 12-20 (authorization logic)",
+            "impact": "high",
+            "description": "Add authorization check to prevent users from accessing other users' todos",
+            "before": "const userId = parseUserId(jwtToken)\nconst requestedUserId = event.pathParameters?.userId\nconst todos = await getTodosByUser(requestedUserId)",
+            "after": "const authenticatedUserId = parseUserId(jwtToken)\nconst requestedUserId = event.pathParameters?.userId\n\nif (!requestedUserId) {\n  return errorResponse('userId is required', 400)\n}\n\nif (authenticatedUserId !== requestedUserId) {\n  return errorResponse('You can only access your own todos', 403)\n}\n\nconst todos = await getTodosByUser(requestedUserId)",
+            "benefits": "Prevents IDOR vulnerability, enforces authorization, ensures data privacy, follows principle of least privilege"
+          },
+          {
+            "type": "extract-function",
+            "location": "Lines 10-13 (authentication)",
+            "impact": "high",
+            "description": "Replace duplicate authentication code with shared middleware",
+            "before": "const authorization = event.headers.Authorization\nconst split = authorization.split(' ')\nconst jwtToken = split[1]\nconst userId = parseUserId(jwtToken)",
+            "after": "// Use shared middleware\nexport const handler = middy(async (event: AuthenticatedEvent) => {\n  const { userId } = event // userId already extracted by middleware\n  // ... handler logic\n}).use(extractAuthContext())",
+            "benefits": "Eliminates code duplication, centralizes authentication logic, improves consistency, easier to maintain"
+          },
+          {
+            "type": "pattern-improvement",
+            "location": "Lines 12-15 (input validation)",
+            "impact": "high",
+            "description": "Add comprehensive validation for userId path parameter",
+            "before": "const requestedUserId = event.pathParameters?.userId",
+            "after": "const requestedUserId = event.pathParameters?.userId\n\nconst UUID_REGEX = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i\n\nif (!requestedUserId) {\n  return errorResponse('userId parameter is required', 400)\n}\n\nif (!UUID_REGEX.test(requestedUserId)) {\n  return errorResponse('userId must be a valid UUID', 400)\n}",
+            "benefits": "Prevents invalid input from reaching database, provides clear error messages, improves security, validates data format"
+          },
+          {
+            "type": "pattern-improvement",
+            "location": "Entire handler",
+            "impact": "high",
+            "description": "Add comprehensive error handling with try-catch wrapper",
+            "before": "export const handler = async (event) => {\n  const todos = await getTodosByUser(userId)\n  return { statusCode: 200, body: JSON.stringify({ items: todos }) }\n}",
+            "after": "export const handler = async (event) => {\n  try {\n    logger.info('Getting todos by user', { userId: event.pathParameters?.userId })\n    const todos = await getTodosByUser(userId)\n    return itemsResponse(todos)\n  } catch (error) {\n    logger.error('Get todos error', error)\n    return handleError(error, logger)\n  }\n}",
+            "benefits": "Prevents information disclosure, enables monitoring, graceful error handling, structured logging"
+          }
+        ],
+        "summary": "Critical need to add authorization validation. Should use shared authentication middleware and response utilities. Requires error handling and input validation implementation."
+      }
+    },
+    {
+      "file": "backend/src/dataLayer/todosAcess.ts",
+      "codeQuality": {
+        "file": "backend/src/dataLayer/todosAcess.ts",
+        "issues": [
+          {
+            "line": 60,
+            "severity": "critical",
+            "category": "security",
+            "description": "NoSQL injection vulnerability - FilterExpression built with string concatenation or improper parameterization allows query manipulation",
+            "suggestion": "Build FilterExpression safely using array of filter conditions, then join with ' AND '. Use ExpressionAttributeNames for all field names and ExpressionAttributeValues for all values. Never concatenate user input into expressions."
+          },
+          {
+            "line": 65,
+            "severity": "high",
+            "category": "performance",
+            "description": "Query may not utilize proper Global Secondary Index (GSI), potentially causing expensive table scans instead of efficient index queries",
+            "suggestion": "Ensure GSI exists on userId attribute. Use IndexName parameter in query. Configure GSI in CloudFormation/CDK with userId as partition key and createdAt as sort key for optimal query performance."
+          },
+          {
+            "line": 58,
+            "severity": "high",
+            "category": "security",
+            "description": "Insufficient error logging - errors lack context for security monitoring and debugging production issues",
+            "suggestion": "Add structured error logging with context: logger.error('SearchTodos error', { userId, keyword, done, error: error.message, stack: error.stack, timestamp: new Date().toISOString() })"
+          },
+          {
+            "line": 62,
+            "severity": "medium",
+            "category": "maintainability",
+            "description": "Using 'any' type for expressionAttributeValues reduces type safety and increases bug risk",
+            "suggestion": "Define typed interface: interface ExpressionAttributeValues { ':userId': string; ':keyword'?: string; ':done'?: boolean } and use it for type annotation"
+          },
+          {
+            "line": 70,
+            "severity": "medium",
+            "category": "performance",
+            "description": "No caching for frequently accessed search queries causes unnecessary DynamoDB reads and higher costs",
+            "suggestion": "Implement caching layer using Redis or ElastiCache. Cache search results with key pattern 'search:${userId}:${keyword}:${done}' with 5-minute TTL."
+          },
+          {
+            "line": 55,
+            "severity": "medium",
+            "category": "best-practice",
+            "description": "Method signature uses primitive types instead of typed parameter object, reducing readability and extensibility",
+            "suggestion": "Create SearchTodosParams interface with userId, keyword, done, limit, nextToken properties. Use single parameter: async searchTodos(params: SearchTodosParams): Promise<SearchResult>"
+          }
+        ],
+        "overallScore": 45,
+        "summary": "Critical NoSQL injection vulnerability in searchTodos method from improper query construction. Missing index optimization may cause expensive table scans. Poor error logging. Type safety issues with 'any' types."
+      },
+      "testCoverage": {
+        "file": "backend/src/dataLayer/todosAcess.ts",
+        "hasTests": false,
+        "testFiles": [],
+        "untestedPaths": [
+          {
+            "type": "function",
+            "location": "searchTodos method - query construction",
+            "priority": "critical",
+            "reasoning": "Query building logic is completely untested. Incorrect FilterExpression or KeyConditionExpression could cause data leakage, injection vulnerabilities, or query failures.",
+            "suggestedTest": "Create tests: 'should build KeyConditionExpression with userId', 'should build FilterExpression for keyword search', 'should build FilterExpression for done status', 'should combine filters with AND logic', 'should use ExpressionAttributeNames correctly', 'should use ExpressionAttributeValues correctly'"
+          },
+          {
+            "type": "branch",
+            "location": "searchTodos method - conditional filter building",
+            "priority": "critical",
+            "reasoning": "No tests for different filter combinations (keyword only, done only, both, neither). Logic errors in conditional branches are untested.",
+            "suggestedTest": "Create tests: 'should query with userId only when no filters provided', 'should add keyword filter when keyword provided', 'should add done filter when done provided', 'should combine keyword and done filters', 'should handle undefined vs null parameters'"
+          },
+          {
+            "type": "function",
+            "location": "searchTodos method - DynamoDB integration",
+            "priority": "high",
+            "reasoning": "No tests verify correct DynamoDB table name, index name, or query execution. Configuration errors could cause production failures.",
+            "suggestedTest": "Create tests: 'should query correct table name from env variable', 'should use correct index name', 'should call docClient.query with correct parameters', 'should parse DynamoDB response correctly', 'should return TodoItem array'"
+          },
+          {
+            "type": "branch",
+            "location": "searchTodos method - error handling",
+            "priority": "high",
+            "reasoning": "DynamoDB errors (ResourceNotFoundException, ProvisionedThroughputExceededException, timeouts) are untested. Production errors could crash the application.",
+            "suggestedTest": "Create tests: 'should throw error when DynamoDB query fails', 'should handle ResourceNotFoundException', 'should handle ProvisionedThroughputExceededException', 'should retry transient failures', 'should log errors with context'"
+          },
+          {
+            "type": "edge-case",
+            "location": "searchTodos method - empty results",
+            "priority": "medium",
+            "reasoning": "No tests verify behavior when no todos match search criteria. Empty result set handling is untested.",
+            "suggestedTest": "Create tests: 'should return empty array when no matches found', 'should handle DynamoDB returning empty Items array', 'should handle undefined Items in response'"
+          },
+          {
+            "type": "edge-case",
+            "location": "searchTodos method - special characters",
+            "priority": "high",
+            "reasoning": "No tests for special DynamoDB characters or reserved words in search terms. Injection vulnerabilities are untested.",
+            "suggestedTest": "Create tests: 'should escape special characters in keyword', 'should handle DynamoDB reserved words using ExpressionAttributeNames', 'should handle single quotes in keyword', 'should handle percentage signs and underscores'"
+          },
+          {
+            "type": "function",
+            "location": "searchTodos method - pagination",
+            "priority": "medium",
+            "reasoning": "Pagination logic (Limit, ExclusiveStartKey, LastEvaluatedKey) is untested once implemented.",
+            "suggestedTest": "Create tests: 'should respect Limit parameter', 'should return LastEvaluatedKey for pagination', 'should use ExclusiveStartKey for subsequent pages', 'should handle end of results (no LastEvaluatedKey)'"
+          }
+        ],
+        "coverageEstimate": 0,
+        "summary": "New searchTodos method has 0% test coverage. Critical query construction logic is untested. No tests verify FilterExpression and KeyConditionExpression are built correctly or safely."
+      },
+      "refactorings": {
+        "file": "backend/src/dataLayer/todosAcess.ts",
+        "suggestions": [
+          {
+            "type": "pattern-improvement",
+            "location": "Lines 55-78 (searchTodos method)",
+            "impact": "high",
+            "description": "Replace manual query string building with Query Builder pattern for type-safe, readable, and maintainable query construction",
+            "before": "let queryString = `userId = :userId`\nconst expressionAttributeValues: any = { ':userId': userId }\nif (keyword) {\n  queryString += ` AND contains(#name, :keyword)`\n  expressionAttributeValues[':keyword'] = keyword\n}",
+            "after": "const queryBuilder = new DynamoDBQueryBuilder()\n  .addKeyCondition('userId = :userId', { ':userId': userId })\n\nif (keyword) {\n  queryBuilder.addFilterCondition(\n    'contains(#name, :keyword)',\n    { ':keyword': keyword },\n    { '#name': 'name' }\n  )\n}\n\nconst queryParams = queryBuilder.build()",
+            "benefits": "Prevents injection attacks, improves readability, type-safe construction, reusable across queries, eliminates string concatenation errors, follows Builder Pattern"
+          },
+          {
+            "type": "modernize",
+            "location": "Lines 70-75 (DynamoDB query execution)",
+            "impact": "medium",
+            "description": "Modernize from AWS SDK v2 DocumentClient to AWS SDK v3 for better performance and tree-shaking",
+            "before": "const result = await this.docClient.query({\n  TableName: this.todosTable,\n  IndexName: this.indexName,\n  KeyConditionExpression: queryString\n}).promise()",
+            "after": "import { DynamoDBDocumentClient, QueryCommand } from '@aws-sdk/lib-dynamodb'\n\nconst command = new QueryCommand({\n  TableName: this.todosTable,\n  IndexName: this.indexName,\n  KeyConditionExpression: queryString\n})\n\nconst result = await this.docClient.send(command)",
+            "benefits": "Modern AWS SDK patterns, native promises (no .promise() needed), smaller bundle size via tree-shaking, better TypeScript support, future-proof"
+          },
+          {
+            "type": "simplify",
+            "location": "Lines 55-58 (method signature)",
+            "impact": "medium",
+            "description": "Replace multiple primitive parameters with typed parameter object for better extensibility and readability",
+            "before": "async searchTodos(userId: string, keyword?: string, done?: string, limit?: number): Promise<TodoItem[]>",
+            "after": "interface SearchTodosParams {\n  userId: string\n  keyword?: string\n  done?: 'true' | 'false'\n  limit?: number\n  nextToken?: string\n}\n\ninterface SearchResult {\n  items: TodoItem[]\n  nextToken?: string\n}\n\nasync searchTodos(params: SearchTodosParams): Promise<SearchResult>",
+            "benefits": "Better type safety, easier to extend with new parameters, clearer API, supports pagination, reduces parameter count"
+          },
+          {
+            "type": "pattern-improvement",
+            "location": "Error handling blocks",
+            "impact": "medium",
+            "description": "Add comprehensive structured error logging for security monitoring and debugging",
+            "before": "catch (error) {\n  throw new Error('Failed to search todos')\n}",
+            "after": "catch (error) {\n  logger.error('SearchTodos error', {\n    userId: params.userId,\n    keyword: params.keyword,\n    done: params.done,\n    error: error.message,\n    errorCode: error.code,\n    stack: error.stack,\n    timestamp: new Date().toISOString()\n  })\n  throw new DatabaseError('Failed to search todos', error)\n}",
+            "benefits": "Better observability, security monitoring, easier debugging, context-rich logs for CloudWatch analysis"
+          }
+        ],
+        "summary": "Critical need for Query Builder pattern to safely construct DynamoDB expressions. Should modernize to AWS SDK v3. Need typed interfaces for parameters and improved error handling."
+      }
+    },
+    {
+      "file": "backend/src/helpers/todos.ts",
+      "codeQuality": {
+        "file": "backend/src/helpers/todos.ts",
+        "issues": [
+          {
+            "line": 15,
+            "severity": "high",
+            "category": "bug-risk",
+            "description": "Missing business logic validation for todo text (length, empty strings, XSS patterns) could allow invalid data into database",
+            "suggestion": "Implement validateTodoText function checking: empty/whitespace-only text, max length (500 chars), malicious patterns (script tags, javascript:, onerror=). Return ValidationResult with valid boolean and error message."
+          },
+          {
+            "line": 20,
+            "severity": "high",
+            "category": "bug-risk",
+            "description": "Missing due date validation allows past dates and invalid date formats, causing data integrity issues",
+            "suggestion": "Implement validateDueDate function checking: valid date format, not in past, reasonable future limit (e.g., 10 years). Return ValidationResult with valid boolean and error message."
+          },
+          {
+            "line": 1,
+            "severity": "medium",
+            "category": "best-practice",
+            "description": "Helper functions lack unit tests making refactoring risky and bugs more likely in production",
+            "suggestion": "Create tests/unit/helpers/todos.test.ts with comprehensive test coverage for all helper functions. Test valid inputs, invalid inputs, edge cases, and error conditions."
+          },
+          {
+            "line": 10,
+            "severity": "low",
+            "category": "maintainability",
+            "description": "Missing JSDoc documentation for helper functions reduces code discoverability and developer experience",
+            "suggestion": "Add JSDoc comments for all exported functions with @param, @returns, @throws, and @example tags. Document expected input formats and validation rules."
+          }
+        ],
+        "overallScore": 55,
+        "summary": "Missing business logic validation for todo text and due dates. No unit tests for helper functions. Lacks JSDoc documentation. Moderate risk - requires validation implementation."
+      },
+      "testCoverage": {
+        "file": "backend/src/helpers/todos.ts",
+        "hasTests": false,
+        "testFiles": [],
+        "untestedPaths": [
+          {
+            "type": "function",
+            "location": "sanitizeSearchKeyword helper (if exists)",
+            "priority": "critical",
+            "reasoning": "Input sanitization is critical for preventing injection attacks. Untested sanitization functions could fail to prevent XSS, SQL injection, or NoSQL injection.",
+            "suggestedTest": "Create tests: 'should trim whitespace from keyword', 'should escape single quotes', 'should escape double quotes', 'should remove SQL injection patterns', 'should remove NoSQL injection patterns', 'should preserve valid alphanumeric characters', 'should handle unicode correctly'"
+          },
+          {
+            "type": "function",
+            "location": "validateTodoText helper",
+            "priority": "high",
+            "reasoning": "Text validation ensures data integrity. Untested validation could allow empty todos, overly long text, or XSS vectors into database.",
+            "suggestedTest": "Create tests: 'should reject empty text', 'should reject whitespace-only text', 'should reject text exceeding max length', 'should reject text with script tags', 'should accept valid text', 'should provide clear error messages'"
+          },
+          {
+            "type": "function",
+            "location": "validateDueDate helper",
+            "priority": "high",
+            "reasoning": "Date validation prevents invalid data. Untested validation could allow past dates, invalid formats, or cause parsing errors.",
+            "suggestedTest": "Create tests: 'should reject invalid date format', 'should reject dates in the past', 'should accept valid future dates', 'should handle timezone correctly', 'should provide clear error messages'"
+          },
+          {
+            "type": "function",
+            "location": "buildSearchFilters helper (if exists)",
+            "priority": "high",
+            "reasoning": "Filter building logic is critical for correct query execution. Untested logic could build invalid DynamoDB expressions.",
+            "suggestedTest": "Create tests: 'should build filter for keyword only', 'should build filter for done only', 'should combine multiple filters', 'should return empty when no filters', 'should map attribute names correctly', 'should format attribute values correctly'"
+          }
+        ],
+        "coverageEstimate": 0,
+        "summary": "Helper functions for search have 0% test coverage. Input sanitization and validation helpers are completely untested, creating security and reliability risks."
+      },
+      "refactorings": {
+        "file": "backend/src/helpers/todos.ts",
+        "suggestions": [
+          {
+            "type": "extract-function",
+            "location": "New validation logic needed",
+            "impact": "high",
+            "description": "Implement comprehensive todo text validation to ensure data integrity and prevent XSS",
+            "before": "// No validation exists",
+            "after": "export function validateTodoText(text: string): ValidationResult {\n  if (!text || text.trim().length === 0) {\n    return { valid: false, error: 'Todo text cannot be empty' }\n  }\n  if (text.length > 500) {\n    return { valid: false, error: 'Todo text cannot exceed 500 characters' }\n  }\n  const maliciousPatterns = /<script|javascript:|onerror=/i\n  if (maliciousPatterns.test(text)) {\n    return { valid: false, error: 'Todo text contains invalid characters' }\n  }\n  return { valid: true }\n}",
+            "benefits": "Prevents invalid data in database, blocks XSS attempts, ensures data quality, provides clear error messages"
+          },
+          {
+            "type": "extract-function",
+            "location": "New validation logic needed",
+            "impact": "high",
+            "description": "Implement due date validation to prevent past dates and invalid formats",
+            "before": "// No validation exists",
+            "after": "export function validateDueDate(dueDate: string): ValidationResult {\n  const date = new Date(dueDate)\n  if (isNaN(date.getTime())) {\n    return { valid: false, error: 'Invalid date format' }\n  }\n  if (date < new Date()) {\n    return { valid: false, error: 'Due date cannot be in the past' }\n  }\n  return { valid: true }\n}",
+            "benefits": "Ensures valid dates, prevents past dates, improves data integrity, user-friendly error messages"
+          },
+          {
+            "type": "pattern-improvement",
+            "location": "All exported functions",
+            "impact": "medium",
+            "description": "Add comprehensive JSDoc documentation for better developer experience",
+            "before": "export function validateTodoText(text: string): ValidationResult",
+            "after": "/**\n * Validates todo item text for length and content safety.\n * \n * @param text - The todo text to validate\n * @returns ValidationResult indicating if text is valid and any error message\n * \n * @example\n * ```typescript\n * const result = validateTodoText('Buy groceries')\n * if (result.valid) {\n *   // Proceed with creation\n * }\n * ```\n */\nexport function validateTodoText(text: string): ValidationResult",
+            "benefits": "Better IDE intellisense, easier onboarding, clearer API contracts, improved code discoverability"
+          }
+        ],
+        "summary": "Need to implement comprehensive validation functions for business logic. Add unit tests for all helpers. Improve documentation with JSDoc comments."
+      }
+    }
+  ],
+  "summary": {
+    "totalFiles": 4,
+    "overallScore": 46.5,
+    "criticalIssues": 9,
+    "highPriorityTests": 24,
+    "refactoringOpportunities": 15
+  },
+  "recommendations": [
+    {
+      "priority": "critical",
+      "category": "Security - NoSQL Injection",
+      "description": "Fix NoSQL injection vulnerabilities in searchTodos Lambda and data layer. String concatenation in DynamoDB FilterExpression allows query manipulation. Use parameterized expressions with ExpressionAttributeNames and ExpressionAttributeValues exclusively.",
+      "files": [
+        "backend/src/lambda/http/searchTodos.ts",
+        "backend/src/dataLayer/todosAcess.ts"
+      ]
+    },
+    {
+      "priority": "critical",
+      "category": "Security - Authorization",
+      "description": "Implement authorization checks in both Lambda handlers. Users can currently access other users' todos (IDOR vulnerability). Validate authenticated userId from JWT matches requested userId in all endpoints.",
+      "files": [
+        "backend/src/lambda/http/searchTodos.ts",
+        "backend/src/lambda/http/getTodosByUser.ts"
+      ]
+    },
+    {
+      "priority": "critical",
+      "category": "Security - Input Validation",
+      "description": "Add comprehensive input validation for all query and path parameters. Implement schema validation using Joi. Validate keyword length (1-100), sanitize special characters, validate done parameter ('true'|'false'), validate userId format (UUID).",
+      "files": [
+        "backend/src/lambda/http/searchTodos.ts",
+        "backend/src/lambda/http/getTodosByUser.ts"
+      ]
+    },
+    {
+      "priority": "critical",
+      "category": "Testing - Zero Coverage",
+      "description": "Implement test coverage for all new functionality. Currently 0% coverage for search features. Minimum 85 test cases needed covering authentication, authorization, input validation, search functionality, and error handling. CRITICAL tests must be added before merge.",
+      "files": [
+        "backend/src/lambda/http/searchTodos.ts",
+        "backend/src/lambda/http/getTodosByUser.ts",
+        "backend/src/dataLayer/todosAcess.ts",
+        "backend/src/helpers/todos.ts"
+      ]
+    },
+    {
+      "priority": "high",
+      "category": "Error Handling",
+      "description": "Add try-catch error handling to all Lambda handlers. Currently unhandled exceptions expose internal errors, stack traces, and database schema to attackers. Log errors with context but return generic error messages to API consumers.",
+      "files": [
+        "backend/src/lambda/http/searchTodos.ts",
+        "backend/src/lambda/http/getTodosByUser.ts"
+      ]
+    },
+    {
+      "priority": "high",
+      "category": "Performance - Pagination",
+      "description": "Implement pagination for search results and user todo listings. Add limit (default 20, max 100) and nextToken query parameters. Use DynamoDB Limit and ExclusiveStartKey to prevent memory exhaustion and timeouts with large result sets.",
+      "files": [
+        "backend/src/lambda/http/searchTodos.ts",
+        "backend/src/lambda/http/getTodosByUser.ts",
+        "backend/src/dataLayer/todosAcess.ts"
+      ]
+    },
+    {
+      "priority": "high",
+      "category": "Security - CORS Configuration",
+      "description": "Fix CORS configuration - wildcard origin (*) allows any domain to make requests enabling CSRF attacks. Implement origin validation against whitelist from environment variables. Use specific allowed origins.",
+      "files": [
+        "backend/src/lambda/http/searchTodos.ts",
+        "backend/src/lambda/http/getTodosByUser.ts"
+      ]
+    },
+    {
+      "priority": "high",
+      "category": "Performance - Database Optimization",
+      "description": "Ensure Global Secondary Index (GSI) exists on userId for efficient queries. Configure IndexName parameter in queries. Without GSI, queries perform expensive table scans causing high latency and costs.",
+      "files": [
+        "backend/src/dataLayer/todosAcess.ts"
+      ]
+    },
+    {
+      "priority": "medium",
+      "category": "Code Quality - Duplication",
+      "description": "Extract duplicate authentication logic into shared middleware. Currently identical code in searchTodos.ts and getTodosByUser.ts. Create extractAuthContext middleware using middy pattern for consistent authentication across endpoints.",
+      "files": [
+        "backend/src/lambda/http/searchTodos.ts",
+        "backend/src/lambda/http/getTodosByUser.ts"
+      ]
+    },
+    {
+      "priority": "medium",
+      "category": "Architecture - Query Builder Pattern",
+      "description": "Implement Query Builder pattern for DynamoDB query construction. Manual string building is error-prone and hard to test. Builder pattern provides type-safe, readable, and maintainable query construction preventing injection vulnerabilities.",
+      "files": [
+        "backend/src/dataLayer/todosAcess.ts"
+      ]
+    },
+    {
+      "priority": "medium",
+      "category": "Code Quality - Type Safety",
+      "description": "Replace 'any' types with proper TypeScript interfaces. Using 'any' for expressionAttributeValues eliminates type checking benefits. Define typed interfaces for all DynamoDB parameters and return values.",
+      "files": [
+        "backend/src/dataLayer/todosAcess.ts",
+        "backend/src/lambda/http/searchTodos.ts"
+      ]
+    },
+    {
+      "priority": "medium",
+      "category": "Business Logic - Validation",
+      "description": "Implement business rule validation in helpers layer. Add validateTodoText (length, XSS patterns) and validateDueDate (format, past dates). Missing validation allows invalid data into database.",
+      "files": [
+        "backend/src/helpers/todos.ts"
+      ]
+    },
+    {
+      "priority": "low",
+      "category": "Modernization - AWS SDK v3",
+      "description": "Migrate from AWS SDK v2 to v3 for better performance and tree-shaking. Replace DocumentClient.query().promise() pattern with DynamoDBDocumentClient and QueryCommand for native promise support.",
+      "files": [
+        "backend/src/dataLayer/todosAcess.ts"
+      ]
+    },
+    {
+      "priority": "low",
+      "category": "Documentation",
+      "description": "Add JSDoc documentation to all helper functions. Include @param, @returns, @example tags. Missing documentation reduces code discoverability and developer onboarding experience.",
+      "files": [
+        "backend/src/helpers/todos.ts"
+      ]
+    },
+    {
+      "priority": "low",
+      "category": "Code Quality - Response Formatting",
+      "description": "Extract response formatting into utility functions for consistency. Create itemsResponse and errorResponse helpers with standardized structure and CORS headers across all endpoints.",
+      "files": [
+        "backend/src/lambda/http/searchTodos.ts",
+        "backend/src/lambda/http/getTodosByUser.ts"
+      ]
+    }
+  ],
+  "metadata": {
+    "analyzedAt": "2026-11-27T14:30:00Z",
+    "duration": 45,
+    "agentVersions": {
+      "code-quality-analyzer": "1.0.0",
+      "test-coverage-analyzer": "1.0.0",
+      "refactoring-suggester": "1.0.0"
+    }
+  }
+}

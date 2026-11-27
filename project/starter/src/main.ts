@@ -18,7 +18,7 @@ async function main() {
   // - Check if owner, repo, and prStr are provided
   // - Convert prStr to number and validate it's a valid integer
   // - Exit with error message if validation fails
-  if (!owner || !repo || !prStr) {
+ if (!owner || !repo || !prStr) {
     console.error('❌ Error: Missing arguments.');
     console.error('Usage: npm run dev <owner> <repo> <pr-number>');
     process.exit(1);
@@ -29,6 +29,7 @@ async function main() {
     console.error(`❌ Error: Invalid pull request number '${prStr}'. Must be a valid positive integer.`);
     process.exit(1);
   }
+
 
   // TODO: Validate authentication (choose ONE method)
   // Students must have either:
@@ -68,7 +69,7 @@ async function main() {
   // - For AWS Bedrock: us.anthropic.claude-sonnet-4-5-20250929-v1:0
   // - For Anthropic API: claude-sonnet-4-5-20250929
   // Exit with error if not set
-const model = process.env.ANTHROPIC_MODEL;
+  const model = process.env.ANTHROPIC_MODEL;
   if (!model) {
     console.error('❌ Error: ANTHROPIC_MODEL environment variable is not set.');
     console.error('  - For AWS Bedrock: us.anthropic.claude-sonnet-4-5-20250929-v1:0');
@@ -87,7 +88,7 @@ const model = process.env.ANTHROPIC_MODEL;
     // TODO: Generate formatted reports using ReportGenerator
     // Hint: Use ReportGenerator to create Markdown, HTML, and JSON reports
     // Save reports to 'reports/' directory with appropriate filenames
-  const reportsDir = path.resolve(process.cwd(), 'reports');
+    const reportsDir = path.resolve(process.cwd(), 'reports');
     if (!fs.existsSync(reportsDir)) {
       fs.mkdirSync(reportsDir, { recursive: true });
     }
@@ -97,7 +98,7 @@ const model = process.env.ANTHROPIC_MODEL;
     const htmlContent = reportGenerator.generateHTMLReport(report);
     const jsonContent = reportGenerator.generateJSONReport(report);
 
-    const baseFileName = `pr-${prNumber}-review`;
+    const baseFileName = `${owner}_${repo}_${prNumber}`;
     fs.writeFileSync(path.join(reportsDir, `${baseFileName}.md`), markdownContent);
     fs.writeFileSync(path.join(reportsDir, `${baseFileName}.html`), htmlContent);
     fs.writeFileSync(path.join(reportsDir, `${baseFileName}.json`), jsonContent);

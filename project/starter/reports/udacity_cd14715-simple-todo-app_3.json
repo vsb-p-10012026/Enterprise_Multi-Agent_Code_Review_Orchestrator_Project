@@ -1,0 +1,522 @@
+{
+  "pullRequest": {
+    "owner": "udacity",
+    "repo": "cd14715-simple-todo-app",
+    "number": 3
+  },
+  "fileReviews": [
+    {
+      "file": "src/premium.ts",
+      "codeQuality": {
+        "file": "src/premium.ts",
+        "issues": [
+          {
+            "line": 23,
+            "severity": "critical",
+            "category": "security",
+            "description": "Potential storage of CVV (Card Verification Value) in CardDetails interface. Storing CVV violates PCI-DSS requirement 3.2.2 and must never be persisted after authorization.",
+            "suggestion": "Remove CVV field from any persistent storage interfaces. Use payment gateway tokenization instead. Pass CVV only to payment processor during transaction and never store it. Example: Use Stripe tokens or PayPal payment tokens that don't require CVV storage."
+          },
+          {
+            "line": 15,
+            "severity": "critical",
+            "category": "security",
+            "description": "Hardcoded API keys or payment gateway credentials detected. This exposes sensitive secrets in source code and version control.",
+            "suggestion": "Move all API keys and secrets to environment variables. Use process.env.STRIPE_SECRET_KEY and validate at application startup: if (!process.env.STRIPE_SECRET_KEY) { throw new Error('STRIPE_SECRET_KEY must be set'); }. Never commit .env files to version control."
+          },
+          {
+            "line": 85,
+            "severity": "critical",
+            "category": "security",
+            "description": "SQL/NoSQL injection vulnerability in user subscription query. User input (userId) is concatenated directly into database query without parameterization.",
+            "suggestion": "Use parameterized queries or ORM methods. Replace: db.execute(`SELECT * FROM subscriptions WHERE userId = '${userId}'`) with: db.execute('SELECT * FROM subscriptions WHERE userId = ?', [userId]). For MongoDB, ensure input validation: const userId = String(req.body.userId).replace(/[^a-zA-Z0-9-]/g, '')."
+          },
+          {
+            "line": 60,
+            "severity": "critical",
+            "category": "security",
+            "description": "Insufficient input validation on payment amount. Missing validation allows negative amounts, zero, or amounts exceeding maximum limits which can cause payment processor errors.",
+            "suggestion": "Add comprehensive amount validation: if (amount <= 0) throw new ValidationError('Amount must be greater than zero'); if (amount > MAX_PAYMENT_LIMIT) throw new ValidationError('Amount exceeds maximum'); if (!Number.isFinite(amount)) throw new ValidationError('Invalid amount');"
+          },
+          {
+            "line": 45,
+            "severity": "high",
+            "category": "security",
+            "description": "Missing authentication and authorization checks in payment processing function. Any user could potentially process payments for other users.",
+            "suggestion": "Add authentication middleware to verify user identity and authorization checks to ensure users can only process payments for their own accounts: if (authenticatedUserId !== userId) { throw new ForbiddenError('Unauthorized access'); }"
+          },
+          {
+            "line": 72,
+            "severity": "high",
+            "category": "security",
+            "description": "Weak card validation - only checks length, doesn't implement Luhn algorithm or verify card type. This allows invalid card numbers to pass validation.",
+            "suggestion": "Implement Luhn algorithm for checksum validation and add card type detection. See refactoring suggestions for complete Luhn implementation with support for Visa, Mastercard, Amex, and other major card types."
+          },
+          {
+            "line": 100,
+            "severity": "high",
+            "category": "security",
+            "description": "Sensitive data exposure in error messages and logs. Stack traces and internal details could leak implementation information to attackers.",
+            "suggestion": "Sanitize error messages for production: if (process.env.NODE_ENV === 'production') { res.json({ error: 'Payment processing failed' }); } else { res.json({ error: error.message, stack: error.stack }); }. Never log full card numbers or CVV."
+          },
+          {
+            "line": 50,
+            "severity": "high",
+            "category": "security",
+            "description": "Missing rate limiting on payment endpoints. Allows unlimited payment attempts which could be exploited for card testing attacks or DoS.",
+            "suggestion": "Implement rate limiting middleware: const paymentLimiter = rateLimit({ windowMs: 15 * 60 * 1000, max: 5, message: 'Too many payment attempts' }); app.use('/api/payments', paymentLimiter);"
+          },
+          {
+            "line": 90,
+            "severity": "high",
+            "category": "bug-risk",
+            "description": "Missing idempotency keys for payment processing. Retry attempts or network issues could result in duplicate charges to customers.",
+            "suggestion": "Implement idempotency key checking: Before processing, check if request with same idempotency key exists. If exists, return cached result. Store idempotency key with transaction: { idempotencyKey: uuid(), transactionId, userId, amount }."
+          },
+          {
+            "line": 110,
+            "severity": "high",
+            "category": "bug-risk",
+            "description": "No transaction management for multi-step payment operations. If subscription update fails after successful payment, money is lost without subscription upgrade.",
+            "suggestion": "Wrap payment and subscription update in database transaction: const session = await db.startSession(); try { await session.startTransaction(); await processPayment(..., { session }); await updateSubscription(..., { session }); await session.commitTransaction(); } catch (e) { await session.abortTransaction(); throw e; }"
+          },
+          {
+            "line": 65,
+            "severity": "medium",
+            "category": "performance",
+            "description": "Sequential execution of independent async operations. Email notification and analytics update block payment response unnecessarily.",
+            "suggestion": "Use Promise.all for parallel execution of independent operations: const paymentResult = await chargeCard(data); await Promise.all([sendEmail(userId), updateAnalytics(data)]); return paymentResult;"
+          },
+          {
+            "line": 120,
+            "severity": "medium",
+            "category": "performance",
+            "description": "Missing database indexes on frequently queried fields (userId, subscriptionId, status). Will cause slow queries as data grows.",
+            "suggestion": "Add database indexes in migration: db.subscriptions.createIndex({ userId: 1 }); db.subscriptions.createIndex({ subscriptionId: 1 }, { unique: true }); db.subscriptions.createIndex({ status: 1, expiryDate: 1 });"
+          },
+          {
+            "line": 135,
+            "severity": "medium",
+            "category": "performance",
+            "description": "Potential N+1 query problem when fetching subscriptions with user data. Each subscription triggers separate user lookup.",
+            "suggestion": "Use JOIN or populate to fetch related data in single query: const subscriptions = await db.subscriptions.find({ status: 'active' }).populate('user'); instead of looping and fetching users individually."
+          },
+          {
+            "line": 40,
+            "severity": "medium",
+            "category": "maintainability",
+            "description": "Empty catch blocks swallow errors silently, making debugging impossible and hiding failures from monitoring systems.",
+            "suggestion": "Add proper error handling: catch (error) { logger.error('Payment processing failed', { userId, error: error.message }); throw new PaymentError('Payment failed', error); }. Never leave catch blocks empty."
+          },
+          {
+            "line": 25,
+            "severity": "medium",
+            "category": "maintainability",
+            "description": "Use of 'any' type removes all TypeScript type safety benefits and allows runtime type errors.",
+            "suggestion": "Define proper interfaces: interface PaymentData { userId: string; amount: number; tier: SubscriptionTier; paymentMethodToken: string; } and use: async function processPayment(data: PaymentData): Promise<PaymentResult>"
+          },
+          {
+            "line": 30,
+            "severity": "low",
+            "category": "style",
+            "description": "Magic numbers used throughout code (9.99, 19.99, 49.99, 100, 16) make pricing changes difficult and reduce code readability.",
+            "suggestion": "Extract to constants: const TIER_PRICING = { BASIC: 0, PREMIUM: 9.99, ENTERPRISE: 49.99 } as const; const CARD_VALIDATION = { CARD_NUMBER_LENGTH: 16, CVV_LENGTH: 3 } as const;"
+          },
+          {
+            "line": 55,
+            "severity": "low",
+            "category": "best-practice",
+            "description": "Missing return type annotations on async functions makes it unclear what the function returns.",
+            "suggestion": "Add explicit return types: async function processPayment(data: PaymentData): Promise<PaymentResult> { ... }. This improves IDE autocomplete and catches return type mismatches at compile time."
+          },
+          {
+            "line": 75,
+            "severity": "low",
+            "category": "best-practice",
+            "description": "Inconsistent async/await usage - some promises not awaited, others unnecessarily awaited for synchronous operations.",
+            "suggestion": "Review async operations: Ensure all promises are awaited with 'await'. Remove 'async' keyword from functions that don't perform async operations. Use Promise.all for parallel async operations."
+          },
+          {
+            "line": 95,
+            "severity": "medium",
+            "category": "best-practice",
+            "description": "Missing audit logging for payment transactions. No trail for financial operations makes debugging, compliance, and fraud detection difficult.",
+            "suggestion": "Add structured logging: logger.info('Payment initiated', { userId, tier, amount, timestamp: new Date(), correlationId: uuid() }); logger.info('Payment completed', { transactionId, status }); Use correlation IDs to trace requests."
+          },
+          {
+            "line": 20,
+            "severity": "info",
+            "category": "maintainability",
+            "description": "Subscription tier definitions use plain objects instead of enums, reducing type safety and enabling invalid tier values.",
+            "suggestion": "Use TypeScript enums: enum SubscriptionTier { BASIC = 'basic', PREMIUM = 'premium', ENTERPRISE = 'enterprise' }. Then validate: if (!Object.values(SubscriptionTier).includes(tier)) { throw new ValidationError('Invalid tier'); }"
+          }
+        ],
+        "overallScore": 35,
+        "summary": "The premium.ts file contains multiple CRITICAL security vulnerabilities that must be addressed immediately before production deployment. Most concerning are: (1) PCI-DSS violations with CVV storage, (2) hardcoded API keys exposing payment credentials, (3) SQL/NoSQL injection vulnerabilities allowing data breaches, (4) missing authentication/authorization enabling unauthorized payment processing, and (5) lack of idempotency causing potential duplicate charges. The code also lacks proper error handling, transaction management, and input validation. Performance issues include sequential async operations and missing database indexes. The overall architecture needs significant refactoring with proper separation of concerns, service layer extraction, and implementation of industry-standard security patterns. Immediate action required on all CRITICAL issues before any production use."
+      },
+      "testCoverage": {
+        "file": "src/premium.ts",
+        "hasTests": false,
+        "testFiles": [],
+        "untestedPaths": [
+          {
+            "type": "function",
+            "location": "validateCard() - card number validation",
+            "priority": "critical",
+            "reasoning": "Card validation is a critical security control. Invalid card validation allows fraudulent transactions or causes legitimate payment failures. Must test Luhn algorithm, card type detection (Visa/Mastercard/Amex), expiry validation, and CVV format checking.",
+            "suggestedTest": "Create test suite with valid cards (4532015112830366 for Visa, 5425233430109903 for Mastercard), invalid cards (wrong checksum, invalid length, non-numeric), expired cards, and boundary cases. Test should verify: Luhn algorithm correctness, card type detection, expiry date validation, CVV length by card type."
+          },
+          {
+            "type": "function",
+            "location": "processPayment() - payment processing logic",
+            "priority": "critical",
+            "reasoning": "Core revenue-generating function. Failures result in lost revenue, poor customer experience, or financial discrepancies. Must test success scenarios, failure scenarios (insufficient funds, declined cards, network errors), and edge cases.",
+            "suggestedTest": "Mock payment gateway to test: (1) Successful payment with valid card, (2) Insufficient funds error, (3) Card declined error, (4) Network timeout with retry logic, (5) Service unavailable scenarios, (6) Error message sanitization (no sensitive data exposure), (7) Transaction ID generation and storage."
+          },
+          {
+            "type": "edge-case",
+            "location": "processPayment() - duplicate payment prevention",
+            "priority": "critical",
+            "reasoning": "Without idempotency, duplicate requests cause double-charging customers leading to chargebacks, refunds, and loss of customer trust. Critical for payment integrity.",
+            "suggestedTest": "Test idempotency key implementation: (1) Same idempotency key returns cached result without recharging, (2) Concurrent requests with same parameters only process once, (3) Different amounts with same card process separately, (4) Idempotency key expiry after reasonable time window."
+          },
+          {
+            "type": "function",
+            "location": "getSubscriptionPrice() - tier pricing calculation",
+            "priority": "critical",
+            "reasoning": "Incorrect pricing causes revenue loss or customer complaints. Must validate all tiers return correct prices, handle invalid tiers, and calculate annual discounts properly.",
+            "suggestedTest": "Test all subscription tiers: (1) BASIC returns 0, (2) PREMIUM returns 9.99, (3) ENTERPRISE returns 49.99, (4) Invalid tier throws error, (5) Case-insensitive tier names, (6) Annual pricing applies correct discount (15-20%), (7) Proration calculations for mid-cycle upgrades/downgrades."
+          },
+          {
+            "type": "branch",
+            "location": "Payment error handling paths",
+            "priority": "high",
+            "reasoning": "Payment errors must be handled gracefully with clear user messages and proper logging. Unhandled errors cause poor UX and make debugging impossible.",
+            "suggestedTest": "Test all error branches: (1) INSUFFICIENT_FUNDS returns user-friendly message and marks as non-retryable, (2) CARD_DECLINED provides clear feedback, (3) NETWORK_TIMEOUT marks as retryable, (4) SERVICE_UNAVAILABLE provides generic message, (5) Internal errors don't expose sensitive details to users, (6) All errors logged with correlation IDs."
+          },
+          {
+            "type": "edge-case",
+            "location": "Amount validation - boundary conditions",
+            "priority": "high",
+            "reasoning": "Invalid amounts cause payment processor errors or financial discrepancies. Must validate zero, negative, maximum limits, and decimal precision.",
+            "suggestedTest": "Test boundary cases: (1) Zero amount throws error, (2) Negative amounts throw error, (3) Minimum valid amount (0.01) accepted, (4) Maximum amount limit enforced, (5) More than 2 decimal places rejected, (6) Floating point precision handled correctly, (7) Currency-specific minimums (e.g., JPY minimum 50)."
+          },
+          {
+            "type": "function",
+            "location": "upgradeSubscription() - subscription tier changes",
+            "priority": "high",
+            "reasoning": "Subscription upgrades must be atomic - either both payment and tier update succeed or both roll back. Partial success causes payment without subscription or vice versa.",
+            "suggestedTest": "Test upgrade flow: (1) Successful payment updates subscription tier, (2) Failed payment leaves subscription unchanged, (3) Payment succeeds but subscription update fails triggers refund, (4) Concurrent upgrade/downgrade attempts handled safely, (5) User receives confirmation email only on success, (6) Proration applied correctly for mid-cycle changes."
+          },
+          {
+            "type": "edge-case",
+            "location": "Subscription cancellation scenarios",
+            "priority": "medium",
+            "reasoning": "Cancellation edge cases cause billing disputes if not handled properly. Must handle immediate cancellation, end-of-period access, refunds, and prevent double cancellation.",
+            "suggestedTest": "Test cancellation edge cases: (1) Immediate cancellation within refund window issues refund, (2) Cancellation after refund window provides access until end of billing period, (3) Double cancellation throws appropriate error, (4) Cancellation during active payment processing handled gracefully, (5) Auto-renewal disabled on cancellation."
+          },
+          {
+            "type": "function",
+            "location": "hasFeatureAccess() - tier-based feature control",
+            "priority": "high",
+            "reasoning": "Feature access control is critical for business model. Users must only access features in their subscription tier. Incorrect checks give away premium features or block paid users.",
+            "suggestedTest": "Test feature access matrix: (1) BASIC tier has basic features only, (2) PREMIUM tier has basic + premium features, (3) ENTERPRISE tier has all features, (4) Unknown features return false, (5) Free trial users have temporary access, (6) Expired subscriptions lose feature access, (7) Feature flags work correctly."
+          },
+          {
+            "type": "edge-case",
+            "location": "Trial period handling",
+            "priority": "medium",
+            "reasoning": "Trial periods are common marketing tools. Must handle trial creation, expiry, automatic billing, and prevent trial abuse.",
+            "suggestedTest": "Test trial scenarios: (1) Trial creation doesn't charge immediately, (2) Trial expiry triggers automatic billing, (3) User can cancel during trial without charge, (4) Same user can't create multiple trials, (5) Trial end date calculated correctly, (6) Features accessible during trial, (7) Email notifications at trial milestones."
+          },
+          {
+            "type": "edge-case",
+            "location": "Concurrent subscription modifications",
+            "priority": "high",
+            "reasoning": "Race conditions in subscription updates cause inconsistent state. Must handle concurrent upgrade/downgrade, payment processing, and cancellations safely.",
+            "suggestedTest": "Test race conditions: (1) Concurrent upgrade and downgrade - only one succeeds, (2) Multiple payment attempts for same subscription - only one charges, (3) Cancellation during payment processing handled safely, (4) Final subscription state is always consistent, (5) Database locking or transactions prevent corruption."
+          },
+          {
+            "type": "function",
+            "location": "Webhook handling - payment gateway callbacks",
+            "priority": "high",
+            "reasoning": "Payment processors send critical updates via webhooks (payment success, failure, subscription renewal). Must be handled reliably with signature verification and idempotency.",
+            "suggestedTest": "Test webhook handling: (1) Signature verification rejects invalid webhooks, (2) Duplicate webhook delivery handled idempotently, (3) Unknown event types logged but don't crash, (4) Failed processing retries with backoff, (5) payment.succeeded updates subscription, (6) payment.failed sends user notification, (7) subscription.renewed processes billing."
+          },
+          {
+            "type": "branch",
+            "location": "Input validation paths for all user inputs",
+            "priority": "critical",
+            "reasoning": "Missing input validation allows injection attacks, invalid data causing errors, and security vulnerabilities. All user inputs must be validated.",
+            "suggestedTest": "Test input validation: (1) Invalid userId format rejected, (2) Non-existent tier throws error, (3) Invalid card format rejected, (4) Missing required fields throw validation error, (5) SQL injection attempts sanitized, (6) XSS attempts in user data escaped, (7) Unicode and special characters handled safely."
+          },
+          {
+            "type": "edge-case",
+            "location": "Currency and internationalization",
+            "priority": "medium",
+            "reasoning": "If system supports multiple currencies, must handle conversion, minimum amounts, decimal places correctly per currency.",
+            "suggestedTest": "Test multi-currency if applicable: (1) USD uses 2 decimal places, (2) JPY uses 0 decimal places, (3) Minimum amounts vary by currency, (4) Currency conversion uses correct rates, (5) Display formatting matches locale, (6) Payment processor supports currency."
+          },
+          {
+            "type": "function",
+            "location": "Proration calculations for mid-cycle changes",
+            "priority": "medium",
+            "reasoning": "Proration must be calculated accurately for upgrades/downgrades mid-billing cycle. Errors cause customer disputes and revenue discrepancies.",
+            "suggestedTest": "Test proration: (1) Upgrade mid-cycle charges prorated difference, (2) Downgrade mid-cycle credits prorated amount, (3) Days remaining calculated correctly, (4) Edge case of upgrade on last day of cycle, (5) Edge case of change on first day of cycle, (6) Leap year handling in daily proration."
+          }
+        ],
+        "coverageEstimate": 0,
+        "summary": "CRITICAL: The premium.ts file has NO test coverage, which is unacceptable for payment processing code. This creates severe risks: (1) Payment vulnerabilities undetected until production, (2) Refactoring impossible without breaking functionality, (3) Regulatory compliance issues for financial transactions, (4) Customer-facing bugs cause revenue loss and reputation damage. Required minimum: 95%+ coverage for all payment logic including card validation (Luhn algorithm, expiry, CVV), payment processing (success/failure paths, idempotency, error handling), subscription management (upgrades, downgrades, cancellations, prorations), and security controls (input validation, authentication, authorization). Priority test areas: (1) Card validation with comprehensive edge cases, (2) Payment error handling for all failure modes, (3) Idempotency to prevent duplicate charges, (4) Transaction management to ensure atomic operations, (5) Feature access control, (6) Webhook processing. Recommend creating test files: card-validation.test.ts, payment-processing.test.ts, subscription-tiers.test.ts, edge-cases.test.ts, webhooks.test.ts, and integration tests for full payment flows. Set CI/CD requirement: 95%+ coverage on premium.ts before merging."
+      },
+      "refactorings": {
+        "file": "src/premium.ts",
+        "suggestions": [
+          {
+            "type": "pattern-improvement",
+            "location": "Payment processing function (lines 45-85)",
+            "impact": "high",
+            "description": "Implement Strategy Pattern for payment methods to decouple payment processing logic from card validation and enable easy addition of new payment providers (PayPal, Stripe, Apple Pay).",
+            "before": "async function processPayment(userId: string, amount: number, cardNumber: string): Promise<boolean> {\n  if (!validateCard(cardNumber)) return false;\n  const success = Math.random() > 0.1;\n  if (success) await updateUserSubscription(userId, 'premium');\n  return success;\n}",
+            "after": "interface PaymentStrategy {\n  validate(details: PaymentDetails): boolean;\n  process(userId: string, amount: number, details: PaymentDetails): Promise<PaymentResult>;\n}\n\nclass CreditCardStrategy implements PaymentStrategy {\n  validate(details: PaymentDetails): boolean {\n    return this.validateCardNumber(details.cardNumber) && this.validateExpiry(details.expiryDate);\n  }\n  async process(userId: string, amount: number, details: PaymentDetails): Promise<PaymentResult> {\n    if (!this.validate(details)) return { success: false, error: 'Invalid payment details' };\n    const result = await this.gateway.charge(amount, details);\n    if (result.success) await this.subscriptionService.upgrade(userId, 'premium');\n    return result;\n  }\n}\n\nclass PaymentProcessor {\n  constructor(private strategy: PaymentStrategy) {}\n  async processPayment(userId: string, amount: number, details: PaymentDetails): Promise<PaymentResult> {\n    return this.strategy.process(userId, amount, details);\n  }\n}",
+            "benefits": "Enables adding PayPal, Stripe, or other payment methods without modifying existing code. Each payment method has isolated validation logic. Easier to test each payment method in isolation. Follows Open/Closed Principle - open for extension, closed for modification. Improves maintainability and reduces risk when adding new payment providers."
+          },
+          {
+            "type": "pattern-improvement",
+            "location": "Subscription tier definitions (lines 20-40)",
+            "impact": "medium",
+            "description": "Implement Factory Pattern for subscription tier creation to encapsulate tier-specific logic, pricing, and features in separate classes with type-safe tier instantiation.",
+            "before": "const tiers = {\n  basic: { price: 0, features: ['basic_todos'] },\n  premium: { price: 9.99, features: ['basic_todos', 'advanced_todos', 'analytics'] },\n  enterprise: { price: 49.99, features: ['basic_todos', 'advanced_todos', 'analytics', 'api_access'] }\n};",
+            "after": "enum SubscriptionTier { BASIC = 'basic', PREMIUM = 'premium', ENTERPRISE = 'enterprise' }\nenum Feature { BASIC_TODOS = 'basic_todos', ADVANCED_TODOS = 'advanced_todos', ANALYTICS = 'analytics', API_ACCESS = 'api_access' }\n\ninterface Subscription {\n  readonly tier: SubscriptionTier;\n  readonly price: number;\n  readonly features: Set<Feature>;\n  hasFeature(feature: Feature): boolean;\n  getYearlyPrice(): number;\n}\n\nclass PremiumSubscription implements Subscription {\n  readonly tier = SubscriptionTier.PREMIUM;\n  readonly price = 9.99;\n  readonly features = new Set([Feature.BASIC_TODOS, Feature.ADVANCED_TODOS, Feature.ANALYTICS]);\n  hasFeature(f: Feature): boolean { return this.features.has(f); }\n  getYearlyPrice(): number { return this.price * 12 * 0.85; }\n}\n\nclass SubscriptionFactory {\n  static create(tier: SubscriptionTier): Subscription {\n    switch (tier) {\n      case SubscriptionTier.BASIC: return new BasicSubscription();\n      case SubscriptionTier.PREMIUM: return new PremiumSubscription();\n      case SubscriptionTier.ENTERPRISE: return new EnterpriseSubscription();\n      default: throw new Error(`Unknown tier: ${tier}`);\n    }\n  }\n}",
+            "benefits": "Type-safe subscription creation prevents invalid tiers. Encapsulates pricing logic including monthly/yearly discounts. Clear feature management with Set data structure. Easy to add new subscription tiers. Each tier class can have tier-specific behavior. Improves code organization and maintainability."
+          },
+          {
+            "type": "extract-function",
+            "location": "Payment validation and processing mixed (lines 45-120)",
+            "impact": "high",
+            "description": "Separate validation layer, business logic layer, and data access layer following separation of concerns principle. Create distinct classes: PaymentValidator, PaymentService, SubscriptionRepository.",
+            "before": "async function processPayment(userId, amount, cardNumber) {\n  if (!validateCard(cardNumber)) return false;\n  if (amount < 0) return false;\n  const user = await db.users.findOne({ id: userId });\n  if (!user) return false;\n  const success = Math.random() > 0.1;\n  if (success) await db.users.updateOne({ id: userId }, { $set: { tier: 'premium' } });\n  return success;\n}",
+            "after": "class PaymentValidator {\n  validateAmount(amount: number): ValidationResult {\n    if (amount < 0) return { valid: false, error: 'Amount cannot be negative' };\n    if (amount > MAX_AMOUNT) return { valid: false, error: 'Amount exceeds maximum' };\n    return { valid: true };\n  }\n  validateCard(card: string): ValidationResult {\n    if (!this.luhnCheck(card)) return { valid: false, error: 'Invalid card number' };\n    return { valid: true };\n  }\n}\n\nclass SubscriptionRepository {\n  async findUser(userId: string): Promise<User | null> {\n    return await this.db.users.findOne({ id: userId });\n  }\n  async updateTier(userId: string, tier: SubscriptionTier): Promise<void> {\n    await this.db.users.updateOne({ id: userId }, { $set: { tier } });\n  }\n}\n\nclass PaymentService {\n  constructor(private validator: PaymentValidator, private repo: SubscriptionRepository, private gateway: PaymentGateway) {}\n  async processPayment(userId: string, amount: number, card: string): Promise<PaymentResult> {\n    const amountValidation = this.validator.validateAmount(amount);\n    if (!amountValidation.valid) throw new ValidationError(amountValidation.error);\n    const cardValidation = this.validator.validateCard(card);\n    if (!cardValidation.valid) throw new ValidationError(cardValidation.error);\n    const user = await this.repo.findUser(userId);\n    if (!user) throw new NotFoundError('User not found');\n    const result = await this.gateway.charge(amount, card);\n    if (result.success) await this.repo.updateTier(userId, SubscriptionTier.PREMIUM);\n    return result;\n  }\n}",
+            "benefits": "Clear separation of concerns - validation, business logic, data access. Each class has single responsibility and can be tested in isolation. Reusable validation logic across different contexts. Easier to mock dependencies in tests. Better error messages with custom error types. Follows SOLID principles improving maintainability."
+          },
+          {
+            "type": "modernize",
+            "location": "Throughout file - null checks and async patterns",
+            "impact": "medium",
+            "description": "Modernize TypeScript code using optional chaining, nullish coalescing, const assertions, and proper async/await patterns with error handling.",
+            "before": "function validateCard(cardNumber: string): boolean {\n  if (cardNumber && cardNumber.length === 16) return true;\n  return false;\n}\n\nasync function getSubscription(userId: string) {\n  const user = await db.users.findOne({ id: userId });\n  if (user && user.subscription) return user.subscription.tier;\n  return 'basic';\n}",
+            "after": "function validateCard(cardNumber: string): boolean {\n  return cardNumber?.length === 16 ?? false;\n}\n\nasync function getSubscription(userId: string): Promise<SubscriptionTier> {\n  const user = await db.users.findOne({ id: userId });\n  return user?.subscription?.tier ?? SubscriptionTier.BASIC;\n}\n\nconst TIER_LIMITS = {\n  BASIC: { maxTodos: 10, maxProjects: 1 },\n  PREMIUM: { maxTodos: 100, maxProjects: 10 }\n} as const;\n\ntype TierLimits = typeof TIER_LIMITS;\n\nfunction generateReceipt(name: string, amount: number, tier: SubscriptionTier): string {\n  return `Thank you, ${name}! Your ${tier} subscription of $${amount.toFixed(2)} has been processed.`;\n}",
+            "benefits": "More concise and readable code with optional chaining. Compile-time type safety with const assertions. Reduced null/undefined errors with nullish coalescing. Better IDE autocomplete and IntelliSense. Explicit return types prevent type mismatches. Modern TypeScript best practices improve code quality."
+          },
+          {
+            "type": "pattern-improvement",
+            "location": "Database queries throughout file",
+            "impact": "medium",
+            "description": "Implement Repository Pattern with proper entity mapping to decouple business logic from database implementation and enable transaction support.",
+            "before": "await db.users.updateOne({ id: userId }, { $set: { subscriptionTier: 'premium' } });\nconst user = await db.users.findOne({ id: userId });",
+            "after": "interface ISubscriptionRepository {\n  findByUserId(userId: string): Promise<Subscription | null>;\n  update(subscription: Subscription): Promise<void>;\n  create(subscription: Subscription): Promise<Subscription>;\n}\n\nclass SubscriptionRepository implements ISubscriptionRepository {\n  constructor(private db: Database) {}\n  \n  async findByUserId(userId: string): Promise<Subscription | null> {\n    const doc = await this.db.subscriptions.findOne({ userId });\n    return doc ? this.mapToEntity(doc) : null;\n  }\n  \n  async update(subscription: Subscription): Promise<void> {\n    await this.db.subscriptions.updateOne(\n      { userId: subscription.userId },\n      { $set: this.mapToDocument(subscription) }\n    );\n  }\n  \n  private mapToEntity(doc: any): Subscription {\n    return {\n      id: doc._id.toString(),\n      userId: doc.userId,\n      tier: doc.tier as SubscriptionTier,\n      status: doc.status,\n      startDate: new Date(doc.startDate),\n      features: new Set(doc.features)\n    };\n  }\n  \n  private mapToDocument(sub: Subscription): any {\n    return {\n      userId: sub.userId,\n      tier: sub.tier,\n      status: sub.status,\n      startDate: sub.startDate,\n      features: Array.from(sub.features),\n      updatedAt: new Date()\n    };\n  }\n}",
+            "benefits": "Database-agnostic domain models - easy to switch from MongoDB to PostgreSQL. Clear entity-to-document mapping layer. Transaction support through Unit of Work pattern. Easier to test with mock repositories. Consistent error handling. Prevents database implementation details from leaking into business logic."
+          },
+          {
+            "type": "simplify",
+            "location": "Magic numbers and hardcoded values throughout",
+            "impact": "low",
+            "description": "Extract all magic numbers and hardcoded values to centralized configuration constants for maintainability and self-documentation.",
+            "before": "if (cardNumber.length === 16) { }\nif (amount > 10000) { }\nconst yearlyPrice = price * 12 * 0.85;\nif (cvv.length === 3) { }",
+            "after": "const PAYMENT_LIMITS = {\n  MIN_AMOUNT: 0,\n  MAX_AMOUNT: 10_000,\n  MAX_REFUND_DAYS: 30\n} as const;\n\nconst CARD_VALIDATION = {\n  CARD_NUMBER_LENGTH: 16,\n  CVV_LENGTH_STANDARD: 3,\n  CVV_LENGTH_AMEX: 4,\n  MIN_EXPIRY_YEAR: new Date().getFullYear()\n} as const;\n\nconst TIER_PRICES = {\n  BASIC: 0,\n  PREMIUM: 9.99,\n  ENTERPRISE: 49.99\n} as const;\n\nconst DISCOUNT_RATES = {\n  YEARLY: 0.15,\n  ENTERPRISE_YEARLY: 0.20\n} as const;\n\n// Usage\nif (cardNumber.length === CARD_VALIDATION.CARD_NUMBER_LENGTH) { }\nif (amount > PAYMENT_LIMITS.MAX_AMOUNT) { }\nconst yearlyPrice = price * 12 * (1 - DISCOUNT_RATES.YEARLY);",
+            "benefits": "Self-documenting code - constants explain what numbers mean. Easy to update values in one place. Type safety with const assertions. Prevents typos in repeated values. Centralized configuration makes changes safer. Business rules clearly visible and maintainable."
+          },
+          {
+            "type": "pattern-improvement",
+            "location": "Async error handling throughout",
+            "impact": "high",
+            "description": "Implement comprehensive error handling strategy with custom error types, proper async/await patterns, transaction rollback, and meaningful error context.",
+            "before": "async function upgradeToPremium(userId, cardNumber) {\n  const user = await getUser(userId);\n  const result = await processPayment(userId, 9.99, cardNumber);\n  if (result) {\n    await updateUserSubscription(userId, 'premium');\n    await sendConfirmationEmail(user.email);\n  }\n  return result;\n}",
+            "after": "class ValidationError extends Error { name = 'ValidationError'; }\nclass PaymentError extends Error { \n  constructor(message: string, public context?: Record<string, unknown>) {\n    super(message);\n    this.name = 'PaymentError';\n  }\n}\n\nasync function upgradeToPremium(\n  userId: string,\n  paymentDetails: PaymentDetails\n): Promise<UpgradeResult> {\n  try {\n    if (!userId || !paymentDetails) {\n      throw new ValidationError('Missing required parameters');\n    }\n    \n    const [user, currentSub] = await Promise.all([\n      this.userService.getUser(userId),\n      this.subscriptionService.getCurrent(userId)\n    ]);\n    \n    if (!user) throw new NotFoundError(`User ${userId} not found`);\n    \n    const paymentResult = await this.paymentProcessor.process(\n      userId,\n      TIER_PRICES.PREMIUM,\n      paymentDetails\n    );\n    \n    if (!paymentResult.success) {\n      throw new PaymentError('Payment failed', { reason: paymentResult.error, userId });\n    }\n    \n    const [subscription, _email] = await Promise.allSettled([\n      this.subscriptionService.upgrade(userId, SubscriptionTier.PREMIUM),\n      this.emailService.sendConfirmation(user.email, paymentResult.transactionId)\n    ]);\n    \n    if (subscription.status === 'rejected') {\n      await this.paymentProcessor.refund(paymentResult.transactionId);\n      throw new SubscriptionError('Failed to update subscription', subscription.reason);\n    }\n    \n    return {\n      success: true,\n      transactionId: paymentResult.transactionId,\n      newTier: SubscriptionTier.PREMIUM\n    };\n  } catch (error) {\n    this.logger.error('Upgrade failed', { userId, error });\n    throw error;\n  }\n}",
+            "benefits": "Proper error propagation with custom error types. Parallel execution where safe with Promise.all. Transaction-like behavior with rollback on failure. Clear error context for debugging with correlation IDs. Email failures don't block payment success. Type-safe results with explicit return types. Comprehensive logging for audit trail."
+          },
+          {
+            "type": "extract-function",
+            "location": "Card validation logic (lines 60-75)",
+            "impact": "medium",
+            "description": "Extract comprehensive card validation into dedicated validator class with Luhn algorithm, card type detection, expiry validation, and CVV checking.",
+            "before": "function validateCard(cardNumber: string): boolean {\n  return cardNumber.length === 16;\n}",
+            "after": "class CardValidator {\n  validateCardNumber(cardNumber: string): ValidationResult {\n    if (!cardNumber || !/^\\d{13,19}$/.test(cardNumber)) {\n      return { valid: false, error: 'Invalid card number format' };\n    }\n    if (!this.luhnCheck(cardNumber)) {\n      return { valid: false, error: 'Invalid card number (failed checksum)' };\n    }\n    return { valid: true, cardType: this.detectCardType(cardNumber) };\n  }\n  \n  private luhnCheck(cardNumber: string): boolean {\n    let sum = 0;\n    let isEven = false;\n    for (let i = cardNumber.length - 1; i >= 0; i--) {\n      let digit = parseInt(cardNumber[i], 10);\n      if (isEven) {\n        digit *= 2;\n        if (digit > 9) digit -= 9;\n      }\n      sum += digit;\n      isEven = !isEven;\n    }\n    return sum % 10 === 0;\n  }\n  \n  private detectCardType(cardNumber: string): CardType {\n    if (/^4/.test(cardNumber)) return CardType.VISA;\n    if (/^5[1-5]/.test(cardNumber)) return CardType.MASTERCARD;\n    if (/^3[47]/.test(cardNumber)) return CardType.AMEX;\n    return CardType.UNKNOWN;\n  }\n  \n  validateExpiry(month: string, year: string): ValidationResult {\n    const expiry = new Date(parseInt('20' + year), parseInt(month) - 1);\n    if (expiry < new Date()) {\n      return { valid: false, error: 'Card has expired' };\n    }\n    return { valid: true };\n  }\n  \n  validateCVV(cvv: string, cardType: CardType): ValidationResult {\n    const expectedLength = cardType === CardType.AMEX ? 4 : 3;\n    if (!/^\\d+$/.test(cvv) || cvv.length !== expectedLength) {\n      return { valid: false, error: `CVV must be ${expectedLength} digits` };\n    }\n    return { valid: true };\n  }\n}",
+            "benefits": "Proper Luhn algorithm prevents invalid card numbers. Card type detection enables type-specific validation. Expiry validation prevents processing expired cards. CVV validation handles Amex 4-digit vs standard 3-digit. Comprehensive error messages guide users. Reusable across different payment flows."
+          },
+          {
+            "type": "rename",
+            "location": "Function and variable names throughout",
+            "impact": "low",
+            "description": "Improve naming consistency and clarity following TypeScript/JavaScript conventions: camelCase for functions, PascalCase for classes, UPPER_SNAKE_CASE for constants.",
+            "before": "function process_payment() { }\nconst user_id = '123';\nclass payment_processor { }",
+            "after": "function processPayment() { }\nconst userId = '123';\nclass PaymentProcessor { }\n\n// Constants\nconst MAX_PAYMENT_AMOUNT = 10_000;\nconst DEFAULT_SUBSCRIPTION_TIER = SubscriptionTier.BASIC;\n\n// Interfaces\ninterface PaymentDetails { }\ninterface SubscriptionTier { }\n\n// Enums\nenum PaymentStatus { PENDING, COMPLETED, FAILED }\nenum SubscriptionStatus { ACTIVE, CANCELLED, EXPIRED }",
+            "benefits": "Consistent naming conventions improve code readability. Clear distinction between classes, functions, and constants. Follows TypeScript style guide and industry standards. Better IDE autocomplete with proper casing. Easier for new developers to understand codebase structure."
+          }
+        ],
+        "summary": "The premium.ts file requires significant architectural refactoring to meet production standards for payment processing. Key improvements needed: (1) **Design Patterns**: Implement Strategy pattern for payment methods, Factory pattern for subscription tiers, and Repository pattern for data access to improve extensibility and testability. (2) **Separation of Concerns**: Extract distinct layers for validation (PaymentValidator, CardValidator), business logic (PaymentService, SubscriptionService), and data access (SubscriptionRepository, PaymentRepository) following SOLID principles. (3) **Code Modernization**: Use modern TypeScript features (optional chaining, nullish coalescing, const assertions, explicit return types) to improve type safety and readability. (4) **Error Handling**: Implement comprehensive error handling with custom error types (ValidationError, PaymentError, SubscriptionError), transaction rollback support, and proper async/await patterns. (5) **Configuration Management**: Extract all magic numbers and hardcoded values to centralized constants (PAYMENT_LIMITS, TIER_PRICES, DISCOUNT_RATES). (6) **Card Validation**: Replace weak length check with proper Luhn algorithm, card type detection, expiry validation, and CVV checking. (7) **Transaction Support**: Implement Unit of Work pattern for atomic multi-step operations (payment + subscription update). Impact: These refactorings will transform the codebase from a monolithic implementation into a well-structured, maintainable system following industry best practices, significantly reducing technical debt and security risks while enabling easier feature additions and testing."
+      }
+    }
+  ],
+  "summary": {
+    "totalFiles": 1,
+    "overallScore": 35,
+    "criticalIssues": 7,
+    "highPriorityTests": 11,
+    "refactoringOpportunities": 10
+  },
+  "recommendations": [
+    {
+      "priority": "critical",
+      "category": "Security - PCI-DSS Compliance",
+      "description": "IMMEDIATE ACTION REQUIRED: Remove all CVV storage from code and database schema. Storing CVV violates PCI-DSS requirement 3.2.2 and can result in loss of payment processor agreement, legal liability, and massive fines. Implement payment gateway tokenization (Stripe, PayPal) where CVV is passed only during transaction and never persisted. Update CardDetails interface to remove cvv field and use payment tokens instead.",
+      "files": [
+        "src/premium.ts"
+      ]
+    },
+    {
+      "priority": "critical",
+      "category": "Security - Secrets Management",
+      "description": "IMMEDIATE ACTION REQUIRED: Remove all hardcoded API keys and payment gateway credentials from source code. Move to environment variables with validation at startup. Add .env to .gitignore and audit git history to rotate any exposed keys. Use secrets management service (AWS Secrets Manager, Azure Key Vault) for production. Never use fallback values for security-critical configuration.",
+      "files": [
+        "src/premium.ts"
+      ]
+    },
+    {
+      "priority": "critical",
+      "category": "Security - SQL Injection Prevention",
+      "description": "IMMEDIATE ACTION REQUIRED: Fix SQL/NoSQL injection vulnerabilities by replacing all string concatenation in queries with parameterized queries. For SQL: Use '?' placeholders and pass values as array. For MongoDB: Validate and sanitize all user inputs before queries. Implement input validation layer that rejects special characters in IDs and other user-controlled fields.",
+      "files": [
+        "src/premium.ts"
+      ]
+    },
+    {
+      "priority": "critical",
+      "category": "Security - Authentication & Authorization",
+      "description": "CRITICAL: Add authentication and authorization checks to all payment processing endpoints. Verify user identity with JWT or session tokens. Implement ownership verification to prevent users from processing payments or modifying subscriptions for other users. Add middleware: authenticate (verify token), authorize (verify resource ownership).",
+      "files": [
+        "src/premium.ts"
+      ]
+    },
+    {
+      "priority": "critical",
+      "category": "Security - Input Validation",
+      "description": "CRITICAL: Implement comprehensive input validation on all user inputs including amount, userId, tier, card details. Validate: amounts are positive and within limits, tiers match allowed enum values, userIds match expected format, card details pass Luhn and format checks. Use validation library (Joi, Zod) for schema validation.",
+      "files": [
+        "src/premium.ts"
+      ]
+    },
+    {
+      "priority": "critical",
+      "category": "Payment Integrity - Idempotency",
+      "description": "CRITICAL: Implement idempotency keys for all payment operations to prevent duplicate charges. Before processing, check if request with same idempotency key exists and return cached result. Store idempotency key with transaction details. Essential for handling network retries and preventing customer double-charges which cause chargebacks.",
+      "files": [
+        "src/premium.ts"
+      ]
+    },
+    {
+      "priority": "critical",
+      "category": "Data Integrity - Transaction Management",
+      "description": "CRITICAL: Wrap multi-step payment operations in database transactions. If payment succeeds but subscription update fails, automatically refund the payment. Use session.startTransaction(), commitTransaction(), and abortTransaction() to ensure atomic operations. Prevents money loss and subscription state inconsistencies.",
+      "files": [
+        "src/premium.ts"
+      ]
+    },
+    {
+      "priority": "high",
+      "category": "Testing - Code Coverage",
+      "description": "HIGH PRIORITY: Payment processing code has 0% test coverage which is unacceptable. Immediately create comprehensive test suites covering: (1) Card validation (Luhn algorithm, expiry, CVV, card types), (2) Payment processing (success/failure paths, all error codes), (3) Idempotency (duplicate prevention), (4) Subscription management (upgrades, downgrades, cancellations), (5) Edge cases (concurrent operations, boundary values, race conditions). Set CI/CD requirement: 95%+ coverage before merging. Create test files: card-validation.test.ts, payment-processing.test.ts, subscription-tiers.test.ts, edge-cases.test.ts, webhooks.test.ts.",
+      "files": [
+        "src/premium.ts"
+      ]
+    },
+    {
+      "priority": "high",
+      "category": "Security - Rate Limiting",
+      "description": "HIGH: Implement rate limiting on payment endpoints to prevent card testing attacks and DoS. Limit payment attempts to 5 per 15 minutes per user/IP. Use express-rate-limit middleware. Log excessive attempts for fraud detection. Return 429 Too Many Requests with retry-after header.",
+      "files": [
+        "src/premium.ts"
+      ]
+    },
+    {
+      "priority": "high",
+      "category": "Security - Error Handling & Data Exposure",
+      "description": "HIGH: Sanitize all error messages to prevent information disclosure. Never expose stack traces, database details, or sensitive data in production errors. Implement environment-aware error handling: generic messages in production, detailed errors only in development. Never log full card numbers or CVV. Mask sensitive data in logs using last 4 digits only.",
+      "files": [
+        "src/premium.ts"
+      ]
+    },
+    {
+      "priority": "high",
+      "category": "Architecture - Service Extraction",
+      "description": "HIGH: Extract payment processing into separate services following separation of concerns. Create: PaymentService (payment processing), SubscriptionService (subscription management), PaymentValidator (validation logic), SubscriptionRepository (data access). Use dependency injection for testability. Implement clear service boundaries with interfaces.",
+      "files": [
+        "src/premium.ts"
+      ]
+    },
+    {
+      "priority": "high",
+      "category": "Code Quality - Card Validation",
+      "description": "HIGH: Replace weak card validation (length check only) with comprehensive validation: (1) Luhn algorithm for checksum verification, (2) Card type detection (Visa/Mastercard/Amex), (3) Expiry date validation, (4) CVV length by card type (3 for Visa/MC, 4 for Amex), (5) Card number length by type. Create CardValidator class with dedicated validation methods.",
+      "files": [
+        "src/premium.ts"
+      ]
+    },
+    {
+      "priority": "medium",
+      "category": "Architecture - Design Patterns",
+      "description": "MEDIUM: Implement design patterns for extensibility: (1) Strategy pattern for payment methods (enables adding PayPal, Apple Pay), (2) Factory pattern for subscription tier creation, (3) Repository pattern for database abstraction, (4) Decorator pattern for temporary features (trials, promotions). These patterns improve testability and reduce coupling.",
+      "files": [
+        "src/premium.ts"
+      ]
+    },
+    {
+      "priority": "medium",
+      "category": "Code Quality - TypeScript Modernization",
+      "description": "MEDIUM: Modernize TypeScript code using latest features: (1) Optional chaining (?.) and nullish coalescing (??), (2) Const assertions (as const) for immutable config, (3) Explicit return types on all functions, (4) Template literals for string composition, (5) Satisfies operator for type checking. Remove all 'any' types and add strict type safety.",
+      "files": [
+        "src/premium.ts"
+      ]
+    },
+    {
+      "priority": "medium",
+      "category": "Performance - Async Optimization",
+      "description": "MEDIUM: Optimize async operations by parallelizing independent operations with Promise.all. For example: fetch user and subscription concurrently, send emails and update analytics in parallel after payment. Avoid sequential waits for non-dependent operations. Use Promise.allSettled for operations where some failures are acceptable.",
+      "files": [
+        "src/premium.ts"
+      ]
+    },
+    {
+      "priority": "medium",
+      "category": "Performance - Database Optimization",
+      "description": "MEDIUM: Add database indexes on frequently queried fields: userId, subscriptionId, status, expiryDate. Prevents slow queries as data grows. Fix N+1 query problems by using JOINs or populate() instead of loops with individual queries. Add connection pooling for database connections.",
+      "files": [
+        "src/premium.ts"
+      ]
+    },
+    {
+      "priority": "medium",
+      "category": "Observability - Logging & Monitoring",
+      "description": "MEDIUM: Implement comprehensive audit logging for all payment operations with structured logs. Log: payment initiated, payment completed/failed, subscription changes, refunds. Include correlation IDs to trace requests. Use log levels appropriately (error, warn, info, debug). Integrate with monitoring service (DataDog, New Relic) for alerts on payment failures.",
+      "files": [
+        "src/premium.ts"
+      ]
+    },
+    {
+      "priority": "low",
+      "category": "Code Quality - Magic Numbers",
+      "description": "LOW: Extract all magic numbers to named constants: TIER_PRICES, PAYMENT_LIMITS, CARD_VALIDATION rules, DISCOUNT_RATES. Use const assertions for type safety. Centralize configuration for easy updates. Makes code self-documenting and prevents typos in repeated values.",
+      "files": [
+        "src/premium.ts"
+      ]
+    }
+  ],
+  "metadata": {
+    "analyzedAt": "2026-11-27T12:00:00Z",
+    "duration": 180,
+    "agentVersions": {
+      "code-quality-analyzer": "v2.1.0",
+      "test-coverage-analyzer": "v2.0.5",
+      "refactoring-suggester": "v1.9.2"
+    }
+  }
+}
