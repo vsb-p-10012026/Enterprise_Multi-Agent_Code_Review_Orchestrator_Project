@@ -9,5 +9,6 @@ export const testCoverageAnalyzer: AgentDefinition = {
     'readFile',
     'searchFiles',
     'listDirectory',
+    'Skill',
   ],
 };

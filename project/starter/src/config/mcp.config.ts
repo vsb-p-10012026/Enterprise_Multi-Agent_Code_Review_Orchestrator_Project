@@ -27,14 +27,15 @@ export const mcpServersConfig = {
    * We map our GITHUB_TOKEN from .env to this expected name.
    */
 
-github: {
+  github: {
     type: "stdio" as const,
     command: process.platform === "win32" ? "cmd" : "npx",
     args: process.platform === "win32" 
       ? ["/c", "npx", "-y", "@modelcontextprotocol/server-github"] 
       : ["-y", "@modelcontextprotocol/server-github"],
     env: {
-      GITHUB_PERSONAL_ACCESS_TOKEN: process.env.GITHUB_PERSONAL_ACCESS_TOKEN || "",
+      GITHUB_PERSONAL_ACCESS_TOKEN:
+      process.env.GITHUB_TOKEN || process.env.GITHUB_PERSONAL_ACCESS_TOKEN || "",
     },
   },
 

@@ -9,6 +9,6 @@ export const codeQualityAnalyzer: AgentDefinition = {
     'readFile',
     'searchFiles',
     'eslint',
-    'skill',
+    'Skill',
   ],
 };

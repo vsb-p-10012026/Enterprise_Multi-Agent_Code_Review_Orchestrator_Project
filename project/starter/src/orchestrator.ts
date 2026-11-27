@@ -26,9 +26,9 @@ export class Orchestrator {
   private maxTurns: number;
 
   constructor(options: OrchestratorOptions = {}) {
-  this.model = options.model || process.env.ANTHROPIC_MODEL || "sonnet";
-  this.maxTurns = options.maxTurns || 15;
-}
+    this.model = options.model || process.env.ANTHROPIC_MODEL || "sonnet";
+    this.maxTurns = options.maxTurns || 15;
+  }
 
   /**
    * Review a pull request using parallel subagent analysis
@@ -46,8 +46,8 @@ export class Orchestrator {
     
     const systemPrompt = orchestratorPrompt({ owner, repo, prNumber });
     const jsonSchema = zodToJsonSchema(ReviewReportSchema as any, {
-  target: "jsonSchema7",
-});
+      target: "jsonSchema7",
+    });
     // Run orchestrator agent loop
     for (let turn = 0; turn < this.maxTurns; turn++) {
       console.log(`\n--- Orchestrator Turn ${turn + 1} ---`);
@@ -72,12 +72,14 @@ export class Orchestrator {
           },
           allowedTools: [
             'Task',
-            'github:get_pull_request',
-            'github:list_pull_request_files',
-            'github:get_pull_request_diff',
-            'readFile',
-            'searchFiles',
-            'eslint',
+            'mcp__github__get_pull_request',
+            'mcp__github__list_pull_request_files',
+            'mcp__github__get_pull_request_diff',
+            'mcp__eslint__*',
+            'Read',
+            'Grep',
+            'Glob',
+            'Skill',
           ],
           outputFormat: {
             type: 'json_schema',
