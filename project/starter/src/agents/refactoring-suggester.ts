@@ -8,5 +8,6 @@ export const refactoringSuggester: AgentDefinition = {
   tools: [
     'readFile',
     'searchFiles',
+    'Skill',
   ],
 };
